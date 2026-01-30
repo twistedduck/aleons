@@ -9,6 +9,9 @@ local maxWins = 10
 local aliens = {
     -- {x = x, y = y, radius = r}
 }
+local bullets = {
+    -- {x = x, y = y, radius = r, player = player}
+}
 
 local paddles = {
     --[[
@@ -141,12 +144,38 @@ function Scene:update(dt)
             end
         end
     end
+
+    for i = #bullets, 1, -1 do
+        local bullet = bullets[i]
+        bullet.y = bullet.y - 500 * dt
+        if bullet.y + bullet.radius < 0 then
+            table.remove(bullets, i)
+        else
+            for j = #aliens, 1, -1 do
+                local alien = aliens[j]
+                local dx = bullet.x - alien.x
+                local dy = bullet.y - alien.y
+                local distance = math.sqrt(dx * dx + dy * dy)
+                if distance < bullet.radius + alien.radius then
+                    table.remove(bullets, i)
+                    table.remove(aliens, j)
+                    break
+                end
+            end
+        end
+    end
 end
 
 function Scene:draw()
     for _, alien in ipairs(aliens) do
         love.graphics.setColor(0, 0, 0, 1)
         love.graphics.circle("fill", alien.x, alien.y, alien.radius)
+        love.graphics.setColor(1, 1, 1, 1)
+    end
+
+    for _, bullet in ipairs(bullets) do
+        love.graphics.setColor(0, 0, 0, 1)
+        love.graphics.circle("fill", bullet.x, bullet.y, bullet.radius)
         love.graphics.setColor(1, 1, 1, 1)
     end
 
@@ -218,6 +247,7 @@ function Scene:load()
         scores[i] = 0
     end
     aliens = {}
+    bullets = {}
 
     local screenWidth = love.graphics.getWidth()
     local screenHeight = love.graphics.getHeight()
