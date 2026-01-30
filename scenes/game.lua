@@ -6,6 +6,10 @@ local scores = {}
 local gameOver = false
 local maxWins = 10
 
+local aliens = {
+    -- {x = x, y = y, radius = r}
+}
+
 local paddles = {
     --[[
     {
@@ -27,6 +31,10 @@ function Scene.new(game)
 end
 
 function Scene:update(dt)
+    for _, alien in ipairs(aliens) do
+        alien.y = alien.y + 40 * dt
+    end
+
     for _, player in ipairs(self.game.players) do
         if player.mode == "face" then
             local leftX, leftY = 0, 0
@@ -136,6 +144,12 @@ function Scene:update(dt)
 end
 
 function Scene:draw()
+    for _, alien in ipairs(aliens) do
+        love.graphics.setColor(0, 0, 0, 1)
+        love.graphics.circle("fill", alien.x, alien.y, alien.radius)
+        love.graphics.setColor(1, 1, 1, 1)
+    end
+
     for _, player in ipairs(self.game.players) do
         if player.mode == "face" or becomingPaddles[player] then
             self.game:drawPlayer(player)
@@ -203,6 +217,8 @@ function Scene:load()
     for i = 1, #self.game.players do
         scores[i] = 0
     end
+    aliens = {}
+
     local screenWidth = love.graphics.getWidth()
     local screenHeight = love.graphics.getHeight()
     local paddleSize = math.max(80, screenWidth * 0.12)
@@ -220,6 +236,21 @@ function Scene:load()
             size = paddleSize,
             team = "bottom",
         })
+    end
+
+    local rows = 3
+    local cols = 8
+    local radius = 16
+    local gap = 18
+    local startX = (screenWidth - (cols - 1) * (radius * 2 + gap)) / 2
+    local startY = 40
+
+    for row = 1, rows do
+        for col = 1, cols do
+            local x = startX + (col - 1) * (radius * 2 + gap)
+            local y = startY + (row - 1) * (radius * 2 + gap)
+            table.insert(aliens, {x = x, y = y, radius = radius})
+        end
     end
 end
 
