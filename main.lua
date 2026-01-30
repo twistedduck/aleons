@@ -37,6 +37,28 @@ local game = {
         MAX_DT = 1/30,
         CIRCLE_RADIUS = 30,
         JOYSTICK_DEADZONE = 0.2,
+        KEYBOARD_ENABLED = true,
+        KEYBOARD_PLAYERS = 2,
+    },
+    keyboardMappings = {
+        {
+            left = "a",
+            right = "d",
+            up = "w",
+            down = "s",
+            buttonA = "f",
+            buttonB = "g",
+            buttonY = "h",
+        },
+        {
+            left = "left",
+            right = "right",
+            up = "up",
+            down = "down",
+            buttonA = "j",
+            buttonB = "k",
+            buttonY = "l",
+        },
     },
 
     -- functions
@@ -131,6 +153,25 @@ function love.load(arg)
     game.scenes.title = TitleScene.new(game)
     game.scenes.game = GameScene.new(game)
 
+    if game.constants.KEYBOARD_ENABLED then
+        for i = 1, game.constants.KEYBOARD_PLAYERS do
+            table.insert(game.players, {
+                keyboardIndex = i,
+                joystickID = nil,
+                team = "none",
+                colour = {math.random(), math.random(), math.random()},
+                position = {
+                    x = math.random() * (love.graphics.getWidth() - 100) + 50,
+                    y = math.random() * (love.graphics.getHeight() - 100) + 50
+                },
+                mode = "idle",
+                eyes = math.random(1, 4),
+                mouth = math.random(1, 4),
+                wins = 0,
+            })
+        end
+    end
+
     game:setScene(game.scenes.title)
 end
 
@@ -156,6 +197,40 @@ function love.gamepadpressed(joystick, button)
         local player = game:getPlayerByJoystickID(joystick:getID())
         if player then
             game.currentScene:gamepadpressed(joystick, button, player)
+        end
+    end
+end
+
+function love.keypressed(key)
+    if not game.constants.KEYBOARD_ENABLED then
+        return
+    end
+    if not game.currentScene or not game.currentScene.gamepadpressed then
+        return
+    end
+    for index, mapping in ipairs(game.keyboardMappings) do
+        local button = nil
+        if key == mapping.buttonA then
+            button = "a"
+        elseif key == mapping.buttonB then
+            button = "b"
+        elseif key == mapping.buttonY then
+            button = "y"
+        end
+
+        if button then
+            local player = nil
+            for _, candidate in ipairs(game.players) do
+                if candidate.keyboardIndex == index then
+                    player = candidate
+                    break
+                end
+            end
+
+            if player then
+                game.currentScene:gamepadpressed(nil, button, player)
+            end
+            return
         end
     end
 end

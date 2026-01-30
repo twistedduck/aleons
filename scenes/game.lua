@@ -123,19 +123,52 @@ function Scene:update(dt)
     end
 
     for _, player in ipairs(self.game.players) do
-        local joystick = self.game:getJoystickByID(player.joystickID)
         if player.mode == "face" then
-            if joystick:isConnected() then
-                local leftX = joystick:getGamepadAxis("leftx")
-                local leftY = joystick:getGamepadAxis("lefty")
+            local leftX, leftY = 0, 0
+            local hasInput = false
 
-                if math.abs(leftX) < self.game.constants.JOYSTICK_DEADZONE then
-                    leftX = 0
-                end
-                if math.abs(leftY) < self.game.constants.JOYSTICK_DEADZONE then
-                    leftY = 0
-                end
+            if player.keyboardIndex then
+                local mapping = self.game.keyboardMappings[player.keyboardIndex]
+                if mapping then
+                    if love.keyboard.isDown(mapping.left) then
+                        leftX = leftX - 1
+                    end
+                    if love.keyboard.isDown(mapping.right) then
+                        leftX = leftX + 1
+                    end
+                    if love.keyboard.isDown(mapping.up) then
+                        leftY = leftY - 1
+                    end
+                    if love.keyboard.isDown(mapping.down) then
+                        leftY = leftY + 1
+                    end
 
+                    if leftX ~= 0 or leftY ~= 0 then
+                        local magnitude = math.sqrt(leftX * leftX + leftY * leftY)
+                        leftX = leftX / magnitude
+                        leftY = leftY / magnitude
+                    end
+
+                    hasInput = true
+                end
+            else
+                local joystick = self.game:getJoystickByID(player.joystickID)
+                if joystick and joystick:isConnected() then
+                    leftX = joystick:getGamepadAxis("leftx")
+                    leftY = joystick:getGamepadAxis("lefty")
+
+                    if math.abs(leftX) < self.game.constants.JOYSTICK_DEADZONE then
+                        leftX = 0
+                    end
+                    if math.abs(leftY) < self.game.constants.JOYSTICK_DEADZONE then
+                        leftY = 0
+                    end
+
+                    hasInput = true
+                end
+            end
+
+            if hasInput then
                 local speed = 400
                 player.position.x = player.position.x + leftX * speed * dt
                 player.position.y = player.position.y + leftY * speed * dt
@@ -175,13 +208,34 @@ function Scene:update(dt)
                         becomingPaddles[player] = nil
                     end
                 else
-                    if joystick:isConnected() then
-                        local leftY = joystick:getGamepadAxis("lefty")
+                    local leftY = 0
+                    local hasInput = false
 
-                        if math.abs(leftY) < self.game.constants.JOYSTICK_DEADZONE then
-                            leftY = 0
+                    if player.keyboardIndex then
+                        local mapping = self.game.keyboardMappings[player.keyboardIndex]
+                        if mapping then
+                            if love.keyboard.isDown(mapping.up) then
+                                leftY = leftY - 1
+                            end
+                            if love.keyboard.isDown(mapping.down) then
+                                leftY = leftY + 1
+                            end
+                            hasInput = true
                         end
+                    else
+                        local joystick = self.game:getJoystickByID(player.joystickID)
+                        if joystick and joystick:isConnected() then
+                            leftY = joystick:getGamepadAxis("lefty")
 
+                            if math.abs(leftY) < self.game.constants.JOYSTICK_DEADZONE then
+                                leftY = 0
+                            end
+
+                            hasInput = true
+                        end
+                    end
+
+                    if hasInput then
                         local speed = 400
                         paddle.y = paddle.y + leftY * speed * dt
                         
