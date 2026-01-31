@@ -167,6 +167,9 @@ function Scene:update(dt)
                         local index = playerScoreIndex[player]
                         if index then
                             scores[index] = math.min(scores[index] + 1, maxWins)
+                            if scores[index] >= maxWins then
+                                gameOver = true
+                            end
                         end
                         break
                     end
