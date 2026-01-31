@@ -9,9 +9,16 @@ local maxWins = 10
 local aliens = {
     -- {x = x, y = y, radius = r}
 }
+local alienSpawnTimer = 0
+local alienSpawnInterval = 3.0
 local bullets = {
     -- {x = x, y = y, radius = r, player = player}
 }
+local drops = {
+    -- {x = x, y = y}
+}
+local dropChance = 0.25
+local playerScoreIndex = {}
 
 local paddles = {
     --[[
@@ -34,8 +41,14 @@ function Scene.new(game)
 end
 
 function Scene:update(dt)
+    alienSpawnTimer = alienSpawnTimer - dt
+    while alienSpawnTimer <= 0 do
+        self:spawnAlienRow()
+        alienSpawnTimer = alienSpawnTimer + alienSpawnInterval
+    end
+
     for _, alien in ipairs(aliens) do
-        alien.y = alien.y + 40 * dt
+        alien.y = alien.y + 15 * dt
     end
 
     for _, player in ipairs(self.game.players) do
@@ -94,6 +107,20 @@ function Scene:update(dt)
                 player.position.x = math.max(self.game.constants.CIRCLE_RADIUS, math.min(screenWidth - self.game.constants.CIRCLE_RADIUS, player.position.x))
                 player.position.y = math.max(self.game.constants.CIRCLE_RADIUS, math.min(screenHeight - self.game.constants.CIRCLE_RADIUS, player.position.y))
 
+                for i = #drops, 1, -1 do
+                    local drop = drops[i]
+                    local dx = player.position.x - drop.x
+                    local dy = player.position.y - drop.y
+                    local distance = math.sqrt(dx * dx + dy * dy)
+                    if distance < self.game.constants.CIRCLE_RADIUS + 16 then
+                        table.remove(drops, i)
+                        local index = playerScoreIndex[player]
+                        if index then
+                            scores[index] = math.min(scores[index] + 1, maxWins)
+                        end
+                        break
+                    end
+                end
             end
         elseif player.mode == "paddle" then
             local paddle = self:getPaddleForPlayer(player)
@@ -145,6 +172,36 @@ function Scene:update(dt)
         end
     end
 
+    for _, player in ipairs(self.game.players) do
+        local collisionX = player.position.x
+        local collisionY = player.position.y
+        local collisionRadius = self.game.constants.CIRCLE_RADIUS
+        if player.mode == "paddle" then
+            local paddle = self:getPaddleForPlayer(player)
+            if paddle then
+                collisionX = paddle.x
+                collisionY = paddle.y
+                collisionRadius = paddle.size / 2
+            end
+        end
+
+        for i = #aliens, 1, -1 do
+            local alien = aliens[i]
+            local dx = collisionX - alien.x
+            local dy = collisionY - alien.y
+            local distance = math.sqrt(dx * dx + dy * dy)
+            if distance < collisionRadius + alien.radius then
+                becomingPaddles[player] = player.mode == "face"
+                player.mode = "paddle"
+                local index = playerScoreIndex[player]
+                if index then
+                    scores[index] = 0
+                end
+                break
+            end
+        end
+    end
+
     for i = #bullets, 1, -1 do
         local bullet = bullets[i]
         bullet.y = bullet.y - 500 * dt
@@ -159,6 +216,12 @@ function Scene:update(dt)
                 if distance < bullet.radius + alien.radius then
                     table.remove(bullets, i)
                     table.remove(aliens, j)
+                    if math.random() < dropChance then
+                        table.insert(drops, {
+                            x = alien.x,
+                            y = alien.y,
+                        })
+                    end
                     break
                 end
             end
@@ -176,6 +239,17 @@ function Scene:draw()
     for _, bullet in ipairs(bullets) do
         love.graphics.setColor(0, 0, 0, 1)
         love.graphics.circle("fill", bullet.x, bullet.y, bullet.radius)
+        love.graphics.setColor(1, 1, 1, 1)
+    end
+
+    local starImg = self.game.images["star"]
+    if starImg then
+        local starSize = 32
+        local scale = starSize / starImg:getWidth()
+        love.graphics.setColor(1, 0.85, 0, 1)
+        for _, drop in ipairs(drops) do
+            love.graphics.draw(starImg, drop.x - starSize / 2, drop.y - starSize / 2, 0, scale, scale)
+        end
         love.graphics.setColor(1, 1, 1, 1)
     end
 
@@ -243,11 +317,15 @@ function Scene:load()
     becomingPaddles = {}
     gameOver = false
     scores = {}
+    playerScoreIndex = {}
     for i = 1, #self.game.players do
         scores[i] = 0
+        playerScoreIndex[self.game.players[i]] = i
     end
     aliens = {}
     bullets = {}
+    drops = {}
+    alienSpawnTimer = 0
 
     local screenWidth = love.graphics.getWidth()
     local screenHeight = love.graphics.getHeight()
@@ -271,16 +349,44 @@ function Scene:load()
     local rows = 3
     local cols = 8
     local radius = 16
-    local gap = 18
-    local startX = (screenWidth - (cols - 1) * (radius * 2 + gap)) / 2
+    local gapY = 18
+    local marginX = 30
+    local span = math.max(1, screenWidth - marginX * 2)
+    local gapX = 0
+    if cols > 1 then
+        gapX = (span - cols * radius * 2) / (cols - 1)
+    end
+    local stepX = radius * 2 + gapX
+    local stepY = radius * 2 + gapY
+    local startX = marginX + radius
     local startY = 40
 
     for row = 1, rows do
         for col = 1, cols do
-            local x = startX + (col - 1) * (radius * 2 + gap)
-            local y = startY + (row - 1) * (radius * 2 + gap)
+            local x = startX + (col - 1) * stepX
+            local y = startY + (row - 1) * stepY
             table.insert(aliens, {x = x, y = y, radius = radius})
         end
+    end
+end
+
+function Scene:spawnAlienRow()
+    local screenWidth = love.graphics.getWidth()
+    local cols = 8
+    local radius = 16
+    local marginX = 30
+    local span = math.max(1, screenWidth - marginX * 2)
+    local gapX = 0
+    if cols > 1 then
+        gapX = (span - cols * radius * 2) / (cols - 1)
+    end
+    local stepX = radius * 2 + gapX
+    local startX = marginX + radius
+    local y = 40
+
+    for col = 1, cols do
+        local x = startX + (col - 1) * stepX
+        table.insert(aliens, {x = x, y = y, radius = radius})
     end
 end
 
