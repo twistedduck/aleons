@@ -11,6 +11,11 @@ local aliens = {
 }
 local alienSpawnTimer = 0
 local alienSpawnInterval = 3.0
+local alienDirection = 1
+local formationX = nil
+local formationStepX = nil
+local formationMarginX = nil
+local formationCols = 6
 local bullets = {
     -- {x = x, y = y, radius = r, player = player}
 }
@@ -47,8 +52,53 @@ function Scene:update(dt)
         alienSpawnTimer = alienSpawnTimer + alienSpawnInterval
     end
 
+    local screenWidth = love.graphics.getWidth()
+    local stepX = formationStepX
+    local marginX = formationMarginX
+    if not stepX or not marginX then
+        local radius = math.max(12, screenWidth * 0.012)
+        marginX = radius * 2
+        local span = math.max(1, screenWidth - marginX * 2)
+        local gapX = 0
+        if formationCols > 1 then
+            gapX = (span - formationCols * radius * 2) / (formationCols - 1)
+        end
+        stepX = radius * 2 + gapX
+    end
+    local maxRadius = 0
+    for _, alien in ipairs(aliens) do
+        maxRadius = math.max(maxRadius, alien.radius)
+    end
+    if maxRadius == 0 then
+        maxRadius = math.max(12, screenWidth * 0.012)
+    end
+
+    local dx = alienDirection * 60 * dt
     for _, alien in ipairs(aliens) do
         alien.y = alien.y + 15 * dt
+        alien.x = alien.x + dx
+    end
+
+    if formationX then
+        local edgeMargin = -120
+        formationX = formationX + dx
+        local leftLimit = edgeMargin + maxRadius
+        local rightLimit = screenWidth - edgeMargin - maxRadius - (formationCols - 1) * stepX
+        if formationX < leftLimit then
+            local correction = leftLimit - formationX
+            formationX = leftLimit
+            for _, alien in ipairs(aliens) do
+                alien.x = alien.x + correction
+            end
+            alienDirection = 1
+        elseif formationX > rightLimit then
+            local correction = rightLimit - formationX
+            formationX = rightLimit
+            for _, alien in ipairs(aliens) do
+                alien.x = alien.x + correction
+            end
+            alienDirection = -1
+        end
     end
 
     for _, player in ipairs(self.game.players) do
@@ -326,6 +376,10 @@ function Scene:load()
     bullets = {}
     drops = {}
     alienSpawnTimer = 0
+    alienDirection = 1
+    formationX = nil
+    formationStepX = nil
+    formationMarginX = nil
 
     local screenWidth = love.graphics.getWidth()
     local screenHeight = love.graphics.getHeight()
@@ -346,35 +400,13 @@ function Scene:load()
         })
     end
 
-    local rows = 3
-    local cols = 8
-    local radius = 16
-    local gapY = 18
-    local marginX = 30
-    local span = math.max(1, screenWidth - marginX * 2)
-    local gapX = 0
-    if cols > 1 then
-        gapX = (span - cols * radius * 2) / (cols - 1)
-    end
-    local stepX = radius * 2 + gapX
-    local stepY = radius * 2 + gapY
-    local startX = marginX + radius
-    local startY = 40
-
-    for row = 1, rows do
-        for col = 1, cols do
-            local x = startX + (col - 1) * stepX
-            local y = startY + (row - 1) * stepY
-            table.insert(aliens, {x = x, y = y, radius = radius})
-        end
-    end
 end
 
 function Scene:spawnAlienRow()
     local screenWidth = love.graphics.getWidth()
-    local cols = 8
-    local radius = 16
-    local marginX = 30
+    local cols = formationCols
+    local radius = math.max(12, screenWidth * 0.012)
+    local marginX = radius * 2
     local span = math.max(1, screenWidth - marginX * 2)
     local gapX = 0
     if cols > 1 then
@@ -382,6 +414,13 @@ function Scene:spawnAlienRow()
     end
     local stepX = radius * 2 + gapX
     local startX = marginX + radius
+    if formationX then
+        startX = formationX
+    else
+        formationX = startX
+        formationStepX = stepX
+        formationMarginX = marginX
+    end
     local y = 40
 
     for col = 1, cols do
