@@ -460,6 +460,22 @@ function Scene:gamepadpressed(joystick, button, player)
             end
         end
     end
+
+    if button == "b" and not gameOver and player.mode == "paddle" then
+        local x = player.position.x
+        local y = player.position.y
+        local paddle = self:getPaddleForPlayer(player)
+        if player.mode == "paddle" and paddle then
+            x = paddle.x
+            y = paddle.y - 16
+        end
+        table.insert(bullets, {
+            x = x,
+            y = y,
+            radius = 4,
+            player = player,
+        })
+    end
 end
 
 return Scene
