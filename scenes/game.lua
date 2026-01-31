@@ -5,6 +5,7 @@ local becomingPaddles = {}
 local scores = {}
 local gameOver = false
 local maxWins = 10
+local alienScore = 0
 
 local aliens = {
     -- {x = x, y = y, radius = r}
@@ -255,6 +256,19 @@ function Scene:update(dt)
         end
     end
 
+    local screenHeight = love.graphics.getHeight()
+    local paddleY = screenHeight - 40
+    for i = #aliens, 1, -1 do
+        local alien = aliens[i]
+        if alien.y - alien.radius > paddleY + 20 then
+            table.remove(aliens, i)
+            alienScore = math.min(alienScore + 1, maxWins)
+            if alienScore >= maxWins then
+                gameOver = true
+            end
+        end
+    end
+
     for i = #bullets, 1, -1 do
         local bullet = bullets[i]
         bullet.y = bullet.y - 500 * dt
@@ -321,6 +335,7 @@ function Scene:draw()
     end
 
     self:drawScore()
+    self:drawAlienScore()
 end
 
 function Scene:drawScore()
@@ -365,11 +380,43 @@ function Scene:drawScore()
     love.graphics.setColor(1, 1, 1, 1)
 end
 
+function Scene:drawAlienScore()
+    local starImg = self.game.images["star"]
+    if not starImg then
+        return
+    end
+
+    local screenWidth = love.graphics.getWidth()
+    local screenHeight = love.graphics.getHeight()
+    local starWidth = screenWidth * 0.029
+    local starHeight = starWidth * (225 / 236)
+    local margin = 10
+    local totalWidth = maxWins * starWidth + (maxWins - 1) * 5
+    local startX = (screenWidth - totalWidth) / 2
+    local y = screenHeight - margin - starHeight
+
+    local scoredColor = {1, 0.72, 0, 1}
+    local unscoredColor = {0.86, 0.81, 0.72, 1}
+
+    for i = 1, maxWins do
+        local x = startX + (i - 1) * (starWidth + 5)
+        if i <= alienScore then
+            love.graphics.setColor(scoredColor)
+        else
+            love.graphics.setColor(unscoredColor)
+        end
+        love.graphics.draw(starImg, x, y, 0, starWidth / starImg:getWidth(), starHeight / starImg:getHeight())
+    end
+
+    love.graphics.setColor(1, 1, 1, 1)
+end
+
 function Scene:load()
     paddles = {}
     becomingPaddles = {}
     gameOver = false
     scores = {}
+    alienScore = 0
     playerScoreIndex = {}
     for i = 1, #self.game.players do
         scores[i] = 0
