@@ -21,9 +21,10 @@ local bullets = {
     -- {x = x, y = y, radius = r, player = player}
 }
 local drops = {
-    -- {x = x, y = y}
+    -- {x = x, y = y, ttl = t}
 }
 local dropChance = 0.25
+local dropLifetime = 8.0
 local playerScoreIndex = {}
 
 local paddles = {
@@ -57,7 +58,7 @@ function Scene:update(dt)
     local stepX = formationStepX
     local marginX = formationMarginX
     if not stepX or not marginX then
-        local radius = math.max(12, screenWidth * 0.012)
+        local radius = math.max(16, screenWidth * 0.014)
         marginX = radius * 2
         local span = math.max(1, screenWidth - marginX * 2)
         local gapX = 0
@@ -71,7 +72,7 @@ function Scene:update(dt)
         maxRadius = math.max(maxRadius, alien.radius)
     end
     if maxRadius == 0 then
-        maxRadius = math.max(12, screenWidth * 0.012)
+        maxRadius = math.max(16, screenWidth * 0.014)
     end
 
     local dx = alienDirection * 60 * dt
@@ -102,7 +103,9 @@ function Scene:update(dt)
         end
     end
 
-    for _, player in ipairs(self.game.players) do
+    local activePlayers = self.activePlayers or self.game.players
+
+    for _, player in ipairs(activePlayers) do
         if player.mode == "face" then
             local leftX, leftY = 0, 0
             local hasInput = false
@@ -170,6 +173,7 @@ function Scene:update(dt)
                             scores[index] = math.min(scores[index] + 1, maxWins)
                             if scores[index] >= maxWins then
                                 gameOver = true
+                                player.wins = player.wins + 1
                             end
                         end
                         break
@@ -226,7 +230,7 @@ function Scene:update(dt)
         end
     end
 
-    for _, player in ipairs(self.game.players) do
+    for _, player in ipairs(activePlayers) do
         local collisionX = player.position.x
         local collisionY = player.position.y
         local collisionRadius = self.game.constants.CIRCLE_RADIUS
@@ -269,6 +273,14 @@ function Scene:update(dt)
         end
     end
 
+    for i = #drops, 1, -1 do
+        local drop = drops[i]
+        drop.ttl = drop.ttl - dt
+        if drop.ttl <= 0 then
+            table.remove(drops, i)
+        end
+    end
+
     for i = #bullets, 1, -1 do
         local bullet = bullets[i]
         bullet.y = bullet.y - 500 * dt
@@ -287,6 +299,7 @@ function Scene:update(dt)
                         table.insert(drops, {
                             x = alien.x,
                             y = alien.y,
+                            ttl = dropLifetime,
                         })
                     end
                     break
@@ -297,14 +310,27 @@ function Scene:update(dt)
 end
 
 function Scene:draw()
+    local activePlayers = self.activePlayers or self.game.players
+    local aleonImg = self.game.images["aleon"]
     for _, alien in ipairs(aliens) do
-        love.graphics.setColor(0, 0, 0, 1)
-        love.graphics.circle("fill", alien.x, alien.y, alien.radius)
-        love.graphics.setColor(1, 1, 1, 1)
+        if aleonImg then
+            local size = alien.radius * 2
+            local scale = size / aleonImg:getWidth()
+            love.graphics.setColor(1, 1, 1, 1)
+            love.graphics.draw(aleonImg, alien.x - size / 2, alien.y - size / 2, 0, scale, scale)
+        else
+            love.graphics.setColor(0, 0, 0, 1)
+            love.graphics.circle("fill", alien.x, alien.y, alien.radius)
+            love.graphics.setColor(1, 1, 1, 1)
+        end
     end
 
     for _, bullet in ipairs(bullets) do
-        love.graphics.setColor(0, 0, 0, 1)
+        if bullet.player and bullet.player.colour then
+            love.graphics.setColor(bullet.player.colour)
+        else
+            love.graphics.setColor(0, 0, 0, 1)
+        end
         love.graphics.circle("fill", bullet.x, bullet.y, bullet.radius)
         love.graphics.setColor(1, 1, 1, 1)
     end
@@ -320,7 +346,7 @@ function Scene:draw()
         love.graphics.setColor(1, 1, 1, 1)
     end
 
-    for _, player in ipairs(self.game.players) do
+    for _, player in ipairs(activePlayers) do
         if player.mode == "face" or becomingPaddles[player] then
             self.game:drawPlayer(player)
         end
@@ -352,7 +378,11 @@ function Scene:drawScore()
     local scoredColor = {1, 0.72, 0, 1}
     local unscoredColor = {0.86, 0.81, 0.72, 1}
 
-    local playerCount = math.max(1, #self.game.players)
+    local playerCount = #self.game.players
+    if self.activePlayers then
+        playerCount = #self.activePlayers
+    end
+    playerCount = math.max(1, playerCount)
     local rowWidth = maxWins * starWidth + (maxWins - 1) * 5
     local rowSpacingY = starHeight + 8
 
@@ -418,9 +448,19 @@ function Scene:load()
     scores = {}
     alienScore = 0
     playerScoreIndex = {}
-    for i = 1, #self.game.players do
-        scores[i] = 0
-        playerScoreIndex[self.game.players[i]] = i
+    self.activePlayers = {}
+    for _, player in ipairs(self.game.players) do
+        if player.mode == "locked" or player.active then
+            player.active = true
+            table.insert(self.activePlayers, player)
+        else
+            player.active = false
+            player.mode = "idle"
+        end
+    end
+    for _, player in ipairs(self.activePlayers) do
+        table.insert(scores, 0)
+        playerScoreIndex[player] = #scores
     end
     aliens = {}
     bullets = {}
@@ -434,10 +474,10 @@ function Scene:load()
     local screenWidth = love.graphics.getWidth()
     local screenHeight = love.graphics.getHeight()
     local paddleSize = math.max(80, screenWidth * 0.12)
-    local spacing = screenWidth / (#self.game.players + 1)
+    local spacing = screenWidth / (#self.activePlayers + 1)
     local index = 0
 
-    for _, player in ipairs(self.game.players) do
+    for _, player in ipairs(self.activePlayers) do
         index = index + 1
         player.mode = "paddle"
         becomingPaddles[player] = true
@@ -455,7 +495,7 @@ end
 function Scene:spawnAlienRow()
     local screenWidth = love.graphics.getWidth()
     local cols = formationCols
-    local radius = math.max(12, screenWidth * 0.012)
+    local radius = math.max(16, screenWidth * 0.014)
     local marginX = radius * 2
     local span = math.max(1, screenWidth - marginX * 2)
     local gapX = 0

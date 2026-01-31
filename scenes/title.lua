@@ -12,8 +12,7 @@ function Scene.new(game)
     local screenWidth = love.graphics.getWidth()
     self.teamCircleRadius = screenWidth * 0.12
     self.teamCircleY = love.graphics.getHeight() / 2
-    self.teamCircleLeftX = screenWidth * 0.27
-    self.teamCircleRightX = screenWidth * 0.73
+    self.teamCircleX = screenWidth * 0.5
 
     return self
 end
@@ -25,8 +24,7 @@ function Scene:load()
 end
 
 function Scene:update(dt)
-    local leftTeam = {}
-    local rightTeam = {}
+    local lockedCount = 0
 
     for _, player in ipairs(self.game.players) do
         if player.mode == "idle" then
@@ -82,7 +80,7 @@ function Scene:update(dt)
                 local speed = 400
                 player.position.x = player.position.x + leftX * speed * dt
                 player.position.y = player.position.y + leftY * speed * dt
-                
+
                 local screenWidth = love.graphics.getWidth()
                 local screenHeight = love.graphics.getHeight()
                 player.position.x = math.max(self.game.constants.CIRCLE_RADIUS, math.min(screenWidth - self.game.constants.CIRCLE_RADIUS, player.position.x))
@@ -97,79 +95,56 @@ function Scene:update(dt)
             end
         end
 
-        local distanceToLeftCircle = math.sqrt((player.position.x - self.teamCircleLeftX)^2 + (player.position.y - self.teamCircleY)^2)
-        local distanceToRightCircle = math.sqrt((player.position.x - self.teamCircleRightX)^2 + (player.position.y - self.teamCircleY)^2)
-        if distanceToLeftCircle <= self.teamCircleRadius then
-            player.team = "left"
-            table.insert(leftTeam, player)
-        elseif distanceToRightCircle <= self.teamCircleRadius then
-            player.team = "right"
-            table.insert(rightTeam, player)
-        else
-            player.team = "none"
+        if player.mode == "locked" then
+            lockedCount = lockedCount + 1
         end
     end
 
-    if #leftTeam == 0 or #rightTeam == 0 then
-        self.bottomScreenMessage = "You need one player on each team to start!"
+    if lockedCount == 0 then
+        self.bottomScreenMessage = "Stand in the circle and press A to start!"
         self.startGameTimer = nil
         return
     end
 
-    for _, player in ipairs(leftTeam) do
-        if player.mode == "face" then
-            self.bottomScreenMessage = "All players in a team must lock in to start!"
-            self.startGameTimer = nil
-            return
-        end
-    end
-    for _, player in ipairs(rightTeam) do
-        if player.mode == "face" then
-            self.bottomScreenMessage = "All players in a team must lock in to start!"
-            self.startGameTimer = nil
-            return
-        end
-    end
-    
     if self.startGameTimer and self.startGameTimer > 0 then
         self.bottomScreenMessage = "Game starts in " .. math.ceil(self.startGameTimer) .. " seconds!"
         self.startGameTimer = self.startGameTimer - dt
         if self.startGameTimer <= 0 then
+            for _, player in ipairs(self.game.players) do
+                player.active = (player.mode == "locked")
+            end
             self.game:setScene(self.game.scenes.game)
         end
         return
     end
-    self.startGameTimer = 5
+    if not self.startGameTimer then
+        self.startGameTimer = 5
+    end
 end
 
 function Scene:draw()
     love.graphics.setFont(self.game.fonts.titleFont)
     love.graphics.setColor(0, 0, 0, 1)
-    
+
     local screenWidth = love.graphics.getWidth()
     local screenHeight = love.graphics.getHeight()
-    local text = "pong."
+    local text = "aleon."
     local textWidth = self.game.fonts.titleFont:getWidth(text)
-    
+
     local x = (screenWidth - textWidth) / 2
     local y = 100
-    
+
     love.graphics.print(text, x, y)
 
     love.graphics.setColor(220/255, 207/255, 185/255, 1)
-    love.graphics.circle("fill", self.teamCircleLeftX, self.teamCircleY, self.teamCircleRadius)
-    love.graphics.circle("fill", self.teamCircleRightX, self.teamCircleY, self.teamCircleRadius)
+    love.graphics.circle("fill", self.teamCircleX, self.teamCircleY, self.teamCircleRadius)
 
     love.graphics.setFont(self.game.fonts.titleFont)
-    
-    local leftTeamText = "left team"
-    local rightTeamText = "right team"
-    local leftTeamWidth = self.game.fonts.titleFont:getWidth(leftTeamText)
-    local rightTeamWidth = self.game.fonts.titleFont:getWidth(rightTeamText)
-    
+
     local textY = self.teamCircleY + self.teamCircleRadius + 20
-    love.graphics.print(leftTeamText, self.teamCircleLeftX - leftTeamWidth / 2, textY)
-    love.graphics.print(rightTeamText, self.teamCircleRightX - rightTeamWidth / 2, textY)
+    local readyText = "ready"
+    local readyWidth = self.game.fonts.titleFont:getWidth(readyText)
+    love.graphics.print(readyText, self.teamCircleX - readyWidth / 2, textY)
 
     for _, player in ipairs(self.game.players) do
         if player.mode == "face" or player.mode == "locked" then
@@ -189,37 +164,37 @@ function Scene:draw()
     if self.bottomScreenMessage ~= "" then
         love.graphics.setFont(self.game.fonts.titleFont)
         love.graphics.setColor(220/255, 207/255, 185/255, 1)
-        
+
         local maxWidth = screenWidth * 0.6
         local messageX = screenWidth * 0.2
         local messageY = screenHeight - 140
-        
+
         love.graphics.printf(self.bottomScreenMessage, messageX, messageY, maxWidth, "center")
     end
 
     love.graphics.setColor(220/255, 207/255, 185/255, 1)
     love.graphics.setFont(self.game.fonts.smallFont)
-    
+
     local textX = screenWidth - 150
     local controlsY = screenHeight - 120
     local lineSpacing = 40
     local iconSize = 32
-    
+
     local buttonAScale = iconSize / self.game.images.buttonA:getHeight()
     local buttonYScale = iconSize / self.game.images.buttonY:getHeight()
     local leftStickScale = iconSize / self.game.images.leftStick:getHeight()
-    
+
     local iconOffset = 20
-    
+
     local iconX = textX - iconOffset - self.game.images.buttonA:getWidth() * buttonAScale
     love.graphics.draw(self.game.images.buttonA, iconX, controlsY, 0, buttonAScale)
     love.graphics.print("Toggle ready", textX, controlsY)
-    
+
     local yOffset = controlsY + lineSpacing
     iconX = textX - iconOffset - self.game.images.buttonY:getWidth() * buttonYScale
     love.graphics.draw(self.game.images.buttonY, iconX, yOffset, 0, buttonYScale)
     love.graphics.print("Change colour", textX, yOffset)
-    
+
     local moveOffset = controlsY + lineSpacing * 2
     iconX = textX - iconOffset - self.game.images.leftStick:getWidth() * leftStickScale
     love.graphics.draw(self.game.images.leftStick, iconX, moveOffset, 0, leftStickScale)
@@ -237,13 +212,11 @@ function Scene:gamepadpressed(joystick, button, player)
             local screenHeight = love.graphics.getHeight()
             local circleRadius = screenWidth * 0.12
             local circleY = screenHeight / 2
-            local leftCircleX = screenWidth * 0.27
-            local rightCircleX = screenWidth * 0.73
-            
-            local leftDistance = math.sqrt((player.position.x - leftCircleX)^2 + (player.position.y - circleY)^2)
-            local rightDistance = math.sqrt((player.position.x - rightCircleX)^2 + (player.position.y - circleY)^2)
-            
-            if leftDistance <= circleRadius or rightDistance <= circleRadius then
+            local circleX = screenWidth * 0.5
+
+            local distance = math.sqrt((player.position.x - circleX)^2 + (player.position.y - circleY)^2)
+
+            if distance <= circleRadius then
                 player.mode = "locked"
             else
                 self.flashingPlayers[player] = 800

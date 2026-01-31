@@ -1,8 +1,8 @@
 {
-  "name": "pong.",
+  "name": "aleon.",
   "version": "1.0.0",
-  "author": "sunil",
+  "author": "seth",
   "exec": "love . --heartberry",
   "thumbnail": "thumbnail.png",
-  "description": "Pong, with a twist. In your downtime, go and collect some extra stars."
+  "description": "Stop the Aleons before they invade!"
 }
